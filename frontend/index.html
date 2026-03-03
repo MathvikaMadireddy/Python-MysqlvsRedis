@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>User Directory Management</title>
+<style>
+  body { 
+    font-family: Arial, sans-serif; 
+    background: #f5f5f5; 
+    padding: 20px; 
+  }
+  h2 { text-align: center; color: #333; }
+  .container { display: flex; gap: 20px; }
+
+  /* LEFT PANEL */
+  .panel.left {
+    width: 35%;
+    background: #e0f7fa; /* light cyan */
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 2px 2px 8px #aaa;
+  }
+
+  /* RIGHT PANEL */
+  .panel.right {
+    width: 60%;
+    background: #fff3e0; /* light orange */
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 2px 2px 8px #aaa;
+  }
+
+  label { font-weight: bold; color: #555; }
+  input { width: 90%; padding: 6px; margin: 5px 0; border-radius: 4px; border: 1px solid #999; background: #fefefe; }
+  input:focus { outline: none; border-color: #00796b; background: #e0f2f1; }
+  button { padding: 6px 12px; margin: 5px; border: none; border-radius: 4px; cursor: pointer; }
+  button:hover { opacity: 0.9; }
+
+  /* Buttons colors */
+  .fetch-btn { background-color: #00796b; color: white; }
+  .add-btn { background-color: #0288d1; color: white; }
+  .delete-btn { background-color: #c62828; color: white; }
+  .clear-btn { background-color: #f57c00; color: white; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  th { background: #00796b; color: white; }
+  tr:nth-child(even) { background: #e0f2f1; }
+  tr:nth-child(odd) { background: #b2dfdb; }
+</style>
+</head>
+<body>
+
+<h2>USER DIRECTORY MANAGEMENT</h2>
+<div class="container">
+  <!-- LEFT PANEL -->
+  <div class="panel left">
+    <h3>USER FORM</h3>
+    <label>User ID:</label><br>
+    <input type="number" id="userId" placeholder="Enter ID"><br>
+    
+    <label>Username:</label><br>
+    <input type="text" id="username" placeholder="Enter Username"><br>
+    
+    <label>Email:</label><br>
+    <input type="text" id="email" placeholder="Enter Email"><br>
+    
+    <label>Phone:</label><br>
+    <input type="text" id="phone" placeholder="Enter Phone"><br>
+    
+    <button class="add-btn" onclick="addUser()">Submit</button><br><br>
+    
+    <label>Delete by ID:</label><br>
+    <input type="number" id="deleteId" placeholder="Enter ID to Delete"><br>
+    <button class="delete-btn" onclick="deleteUser()">Delete</button>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel right">
+    <h3>DATA PANEL</h3>
+    <button class="fetch-btn" onclick="fetchFromMySQL()">Fetch from MySQL</button>
+    <button class="fetch-btn" onclick="fetchFromRedis()">Fetch from Redis</button><br><br>
+    
+    <label>Search User:</label><br>
+    <input type="text" id="searchInput" placeholder="Search by name/email/phone">
+    <button class="fetch-btn" onclick="searchUser()">Search</button><br><br>
+    
+    <!-- Colored Status Boxes -->
+    <div id="status" style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+      <div style="flex: 1; background-color: #c8e6c9; padding: 8px; border-radius: 6px; text-align: center;">
+        Cache Status:<br>
+        <span id="cacheStatus" style="font-weight: bold;">-</span>
+      </div>
+      <div style="flex: 1; background-color: #bbdefb; padding: 8px; border-radius: 6px; text-align: center;">
+        Fetch Time:<br>
+        <span id="fetchTime" style="font-weight: bold;">-</span> ms
+      </div>
+      <div style="flex: 1; background-color: #ffe0b2; padding: 8px; border-radius: 6px; text-align: center;">
+        Last Updated:<br>
+        <span id="lastUpdated" style="font-weight: bold;">-</span>
+      </div>
+      <div style="flex: 1; background-color: #f8bbd0; padding: 8px; border-radius: 6px; text-align: center;">
+        Total Users:<br>
+        <span id="totalUsers" style="font-weight: bold;">0</span>
+      </div>
+    </div>
+    
+    <h4>USER LIST</h4>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Username</th><th>Email</th><th>Phone</th></tr>
+      </thead>
+      <tbody id="userTable">
+        <!-- Users appear here -->
+      </tbody>
+    </table>
+    <button class="clear-btn" onclick="clearCache()">Clear Cache</button>
+  </div>
+</div>
+
+<script>
+const API_MYSQL = 'http://127.0.0.1:8000/users/mysql';
+const API_REDIS = 'http://127.0.0.1:8000/users/redis';
+const API_ADD = 'http://127.0.0.1:8000/users';
+const API_CLEAR = 'http://127.0.0.1:8000/users/redis/clear';
+
+let currentUsers = [];
+
+async function fetchFromMySQL() {
+  const res = await fetch(API_MYSQL);
+  const data = await res.json();
+  displayData(data);
+}
+
+async function fetchFromRedis() {
+  const res = await fetch(API_REDIS);
+  const data = await res.json();
+  displayData(data);
+}
+
+function displayData(data) {
+  currentUsers = data.users;
+  document.getElementById('cacheStatus').innerText = data.source;
+  document.getElementById('fetchTime').innerText = data.fetch_time_ms.toFixed(2);
+  document.getElementById('lastUpdated').innerText = new Date().toLocaleTimeString();
+  document.getElementById('totalUsers').innerText = data.total_users;
+
+  const tbody = document.getElementById('userTable');
+  tbody.innerHTML = '';
+  data.users.forEach(u => {
+    const row = `<tr>
+      <td>${u.id}</td>
+      <td>${u.username}</td>
+      <td>${u.email}</td>
+      <td>${u.phone}</td>
+    </tr>`;
+    tbody.innerHTML += row;
+  });
+}
+
+function searchUser() {
+  const term = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = currentUsers.filter(u => 
+    u.username.toLowerCase().includes(term) ||
+    u.email.toLowerCase().includes(term) ||
+    u.phone.includes(term)
+  );
+  displayData({ users: filtered, total_users: filtered.length, fetch_time_ms: 0, source: '-' });
+}
+
+async function addUser() {
+  const user = {
+    id: parseInt(document.getElementById('userId').value),
+    username: document.getElementById('username').value,
+    email: document.getElementById('email').value,
+    phone: document.getElementById('phone').value
+  };
+  const res = await fetch(API_ADD, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(user)
+  });
+  const data = await res.json();
+  alert(data.message);
+}
+
+async function deleteUser() {
+  const userId = document.getElementById('deleteId').value;
+  const res = await fetch(`http://127.0.0.1:8000/users/${userId}`, { method: 'DELETE' });
+  const data = await res.json();
+  alert(data.message);
+}
+
+async function clearCache() {
+  const res = await fetch(API_CLEAR, { method: 'POST' });
+  const data = await res.json();
+  alert(data.message);
+}
+</script>
+
+</body>
+</html>
